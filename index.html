@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>白底电商商品图生成器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #f4f6f9; color: #1f2937; padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: #6b7280; font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: #fff; border-radius: 12px; padding: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06); margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin-bottom: 12px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .col { flex: 1; min-width: 280px; }
+  label { font-size: 13px; color: #374151; display: block; margin-bottom: 6px; font-weight: 600; }
+  input[type=text], textarea {
+    width: 100%; border: 1px solid #d1d5db; border-radius: 8px;
+    padding: 8px 10px; font-size: 13px; font-family: inherit; outline: none;
+  }
+  input[type=text]:focus, textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.12); }
+  textarea { resize: vertical; min-height: 210px; line-height: 1.6; }
+  .drop {
+    border: 2px dashed #cbd5e1; border-radius: 10px; padding: 18px;
+    text-align: center; cursor: pointer; transition: .15s; background: #fafbfc;
+  }
+  .drop:hover, .drop.drag { border-color: #3b82f6; background: #eff6ff; }
+  .drop .hint { color: #6b7280; font-size: 12px; margin-top: 6px; }
+  .preview { margin-top: 10px; text-align: center; }
+  .preview img {
+    max-width: 100%; max-height: 260px; border-radius: 8px;
+    border: 1px solid #e5e7eb; background: #fff;
+  }
+  .btn {
+    display: inline-block; border: 1px solid #d1d5db; background: #fff;
+    color: #374151; border-radius: 8px; padding: 7px 14px; font-size: 13px;
+    cursor: pointer; transition: .15s; font-family: inherit;
+  }
+  .btn:hover { background: #f3f4f6; }
+  .btn.primary {
+    background: #2563eb; border-color: #2563eb; color: #fff;
+    width: 100%; padding: 12px; font-size: 15px; font-weight: 600; border-radius: 10px;
+  }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.primary:disabled { background: #93c5fd; border-color: #93c5fd; cursor: not-allowed; }
+  .btn.small { padding: 4px 10px; font-size: 12px; margin-top: 8px; }
+  .ref-box { display: flex; flex-direction: column; align-items: center; }
+  .ref-box .preview img { max-height: 220px; }
+  .status { margin-top: 10px; font-size: 13px; color: #6b7280; min-height: 18px; }
+  .status.error { color: #dc2626; }
+  .status.ok { color: #16a34a; }
+  .result-box { display: none; text-align: center; }
+  .result-box.show { display: block; }
+  .result-box img {
+    max-width: 100%; max-height: 480px; border-radius: 10px;
+    border: 1px solid #e5e7eb; background: #fff;
+  }
+  .spin {
+    display: inline-block; width: 16px; height: 16px; border: 2px solid #93c5fd;
+    border-top-color: transparent; border-radius: 50%; animation: r .8s linear infinite;
+    vertical-align: -3px; margin-right: 6px;
+  }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .api-row { display: flex; gap: 8px; align-items: center; }
+  .api-row input { flex: 1; }
+  .api-row .btn { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛍️ 白底电商商品图生成器</h1>
+  <div class="sub">上传手拍原图 → 一键生成白底电商商品图 → 下载到本地</div>
+
+  <!-- API Key -->
+  <div class="card">
+    <div class="api-row">
+      <label style="margin:0; white-space:nowrap;">API Key</label>
+      <input type="text" id="apiKey" placeholder="请输入 apiyi API Key" autocomplete="off">
+      <button class="btn" id="saveKey">记住</button>
+    </div>
+    <div class="status" id="keyStatus"></div>
+  </div>
+
+  <!-- 输入区 -->
+  <div class="card">
+    <div class="row">
+      <!-- 图1 原图 -->
+      <div class="col">
+        <label>图1 · 用户手拍原图 <span style="color:#ef4444;font-weight:400;">(必传)</span></label>
+        <div class="drop" id="drop1">
+          <div style="font-size:26px;">📷</div>
+          <div>点击选择或拖拽图片到此处</div>
+          <div class="hint">支持 png / jpg / webp,建议 ≤ 10MB</div>
+          <input type="file" id="file1" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <div class="preview" id="preview1" style="display:none;">
+          <img id="img1" alt="原图预览">
+          <br><button class="btn small" id="clear1">移除图片</button>
+        </div>
+        <div class="status" id="status1"></div>
+      </div>
+
+      <!-- 提示词 -->
+      <div class="col">
+        <label>提示词</label>
+        <textarea id="prompt"></textarea>
+        <button class="btn small" id="resetPrompt">恢复默认提示词</button>
+      </div>
+
+      <!-- 图2 参考图 -->
+      <div class="col ref-box">
+        <label>图2 · 参考图(仅参考展示风格)</label>
+        <div class="drop" id="drop2">
+          <div style="font-size:26px;">🖼️</div>
+          <div>点击替换参考图</div>
+          <div class="hint">不替换则使用默认参考图</div>
+          <input type="file" id="file2" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <div class="preview">
+          <img id="img2" src="assets/reference.jpg" alt="参考图">
+          <br><button class="btn small" id="resetRef">恢复默认参考图</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 生成 -->
+  <div class="card">
+    <button class="btn primary" id="generate">✨ 开始生成</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <!-- 结果 -->
+  <div class="card result-box" id="resultBox">
+    <h2>生成结果</h2>
+    <div class="result-box-inner">
+      <img id="resultImg" alt="生成结果">
+      <div style="margin-top:12px;">
+        <a class="btn primary" id="downloadBtn" style="width:auto;display:inline-block;text-decoration:none;">⬇️ 下载图片到本地</a>
+        <a class="btn" id="downloadOrig" style="margin-left:8px;display:none;text-decoration:none;">下载原图文件</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const DEFAULT_PROMPT = [
+  "图片1是用户上传的手拍原图。图片2是固定参考图，只用于参考最终白底电商商品图的展示风格。",
+  "",
+  "只以图片1作为服装本身的来源。必须保留原服装的准确品类、版型轮廓、颜色、面料质感、花纹、蕾丝、荷叶边、纽扣、拉链、口袋、领子、肩带、袖子、腰头、接缝、走线、刺绣，以及所有可见设计细节。",
+  "",
+  "图片2只能用于参考展示方式：纯白背景、服装居中、干净的商品图构图、柔和均匀的棚拍光线、清晰的商品边缘、完整展示整件衣服、专业电商主图效果。不要复制图片2里的服装款式、颜色、形状或任何设计细节。",
+  "",
+  "把图片1中的服装转换成正面展示的干净电商白底商品图，背景为纯白不透明背景（#FFFFFF）。去除地面、瓷砖、手、脚、身体部位、非商品自带吊牌、衣架、道具、杂物、背景物体、强阴影、环境偏色和拍摄透视变形。",
+  "",
+  "整理服装，使其居中、竖直、完整可见、不被裁切，并在自然合理的范围内保持对称。只轻微整理杂乱褶皱，让商品更适合销售展示，同时保留真实自然的布料褶皱和面料纹理。",
+  "",
+  "不要模特、不要人体、不要假人、不要衣架、不要额外配饰、不要灰底、不要彩色背景、不要水印、不要 logo、不要文字、不要凭空添加或改变服装细节。"
+].join("\n");
+
+const $ = id => document.getElementById(id);
+const apiKey = $("apiKey"), saveKey = $("saveKey"), keyStatus = $("keyStatus");
+const promptEl = $("prompt");
+let file1 = null, file2 = null;
+
+const API_URL = "https://api.apiyi.com/v1/images/edits";
+const API_MODEL = "gpt-image-2-all";
+
+// API Key 只保存在本机浏览器,不写入公开仓库
+const DEFAULT_KEY = "";
+apiKey.value = localStorage.getItem("apiyi_api_key") || DEFAULT_KEY;
+function showKey(msg, ok) {
+  keyStatus.textContent = msg;
+  keyStatus.className = "status " + (ok ? "ok" : "error");
+}
+saveKey.onclick = () => {
+  const k = apiKey.value.trim();
+  if (!k) { showKey("Key 为空,未保存", false); return; }
+  localStorage.setItem("apiyi_api_key", k);
+  showKey("已保存到本机浏览器", true);
+};
+if (localStorage.getItem("apiyi_api_key")) showKey("已从本机读取 Key", true);
+else showKey("请输入 Key 后生成", true);
+
+// 提示词
+promptEl.value = DEFAULT_PROMPT;
+$("resetPrompt").onclick = () => { promptEl.value = DEFAULT_PROMPT; };
+
+// 拖拽/选择上传
+function bindDrop(dropId, inputId, onFile) {
+  const drop = $(dropId), input = $(inputId);
+  drop.onclick = () => input.click();
+  input.onchange = () => { if (input.files[0]) onFile(input.files[0]); };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("drag"); };
+  drop.ondragleave = () => drop.classList.remove("drag");
+  drop.ondrop = e => {
+    e.preventDefault(); drop.classList.remove("drag");
+    if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]);
+  };
+}
+
+bindDrop("drop1", "file1", f => {
+  file1 = f;
+  $("img1").src = URL.createObjectURL(f);
+  $("preview1").style.display = "block";
+  $("status1").textContent = "已选择: " + f.name + " (" + (f.size/1024/1024).toFixed(2) + " MB)";
+  $("status1").className = "status ok";
+});
+$("clear1").onclick = () => {
+  file1 = null; $("file1").value = "";
+  $("preview1").style.display = "none"; $("status1").textContent = "";
+};
+
+bindDrop("drop2", "file2", f => {
+  file2 = f;
+  $("img2").src = URL.createObjectURL(f);
+  $("status1").textContent = "";
+});
+$("resetRef").onclick = () => {
+  file2 = null; $("file2").value = "";
+  $("img2").src = "assets/reference.jpg";
+};
+
+// 生成
+const genBtn = $("generate"), status = $("status");
+genBtn.onclick = async () => {
+  status.className = "status";
+  status.innerHTML = '<span class="spin"></span>正在生成,一般需要 1~3 分钟,请耐心等待…';
+  genBtn.disabled = true;
+
+  try {
+    const key = apiKey.value.trim();
+    const prompt = promptEl.value.trim();
+    if (!file1) throw new Error("请先上传图片(图1 手拍原图)");
+    if (!prompt) throw new Error("提示词不能为空");
+    if (!key) throw new Error("请先填写 API Key");
+
+    const fd = new FormData();
+    fd.append("model", API_MODEL);
+    fd.append("prompt", prompt);
+    fd.append("response_format", "url");
+    fd.append("image", file1);
+
+    if (file2) {
+      fd.append("image", file2);
+    } else {
+      const refResp = await fetch("assets/reference.jpg");
+      const refBlob = await refResp.blob();
+      fd.append("image", new File([refBlob], "reference.jpg", { type: refBlob.type || "image/jpeg" }));
+    }
+
+    const resp = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + key },
+      body: fd
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      throw new Error(data.error || ("HTTP " + resp.status));
+    }
+    const item = data.data && data.data[0];
+    const url = item && (item.url || (item.b64_json ? item.b64_json : null));
+    if (!url) throw new Error("响应中未找到图片: " + JSON.stringify(data));
+    $("resultImg").src = url;
+    const isB64 = String(url).startsWith("data:");
+    $("downloadBtn").href = url;
+    $("downloadBtn").setAttribute("download", isB64 ? "result.png" : "");
+    $("downloadOrig").style.display = isB64 ? "none" : "inline-block";
+    if (!isB64) $("downloadOrig").href = url;
+    $("resultBox").classList.add("show");
+    status.className = "status ok";
+    status.textContent = "生成成功!点击下方按钮下载到本地。";
+  } catch (err) {
+    status.className = "status error";
+    status.textContent = "生成失败: " + err.message;
+  } finally {
+    genBtn.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
